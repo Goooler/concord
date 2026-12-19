@@ -1,0 +1,101 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub release after verification
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/ca-bundle
+      - run: cargo fmt --check
+      - run: cargo clippy --locked -p xtask --all-targets -- -D warnings
+      - run: cargo test --locked -p xtask
+      - run: cargo run --locked -p xtask -- schema --check
+
+  build:
+    name: Build ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            target: aarch64-linux-android
+          - abi: x86_64
+            target: x86_64-linux-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/go
+      - uses: ./.github/actions/android-ndk
+        with:
+          target: ${{ matrix.target }}
+          clang: ${{ matrix.target }}
+          abi: ${{ matrix.abi }}
+      - uses: ./.github/actions/ca-bundle
+      - name: Build core and Tailscale library
+        run: cargo run --locked -p xtask -- dist --target "${{ matrix.target }}" --out dist
+      - name: Verify and package native libraries
+        run: bash .github/android/package.sh "${{ matrix.abi }}" "${{ matrix.target }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-${{ matrix.abi }}
+          path: concord-android-${{ matrix.abi }}.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/android
+            schema
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: android-*
+          path: release
+          merge-multiple: true
+      - name: Publish versioned Android binaries and contracts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: release
+        run: |
+          cp ../.github/android/concord.h ../schema/api.json .
+          archives=(concord-android-arm64-v8a.zip concord-android-x86_64.zip)
+          version=$(unzip -p "${archives[0]}" dist.json | jq -er .version)
+          for archive in "${archives[@]}"; do
+            unzip -t "$archive"
+            unzip -p "$archive" dist.json | jq -e --arg sha "$GITHUB_SHA" --arg version "$version" \
+              '.revision == $sha and .version == $version'
+          done
+          tag="android-$version-${GITHUB_SHA:0:12}"
+          sha256sum "${archives[@]}" concord.h api.json > SHA256SUMS
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Concord $version for Android (${GITHUB_SHA:0:12})" \
+            --notes "Unofficial Android builds from $GITHUB_SHA. Each ABI archive contains the core and Tailscale libraries, a manifest and license notices. Use the matching C header and JSON-RPC schema from this release." \
+            "${archives[@]}" concord.h api.json SHA256SUMS
