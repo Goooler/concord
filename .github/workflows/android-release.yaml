@@ -53,6 +53,10 @@ jobs:
       - uses: ./.github/actions/ca-bundle
       - name: Build core and Tailscale library
         run: cargo run --locked -p xtask -- dist --target "${{ matrix.target }}" --out dist
+      - name: Check 16 KB ELF alignment (LOAD and RELRO)
+        run: |
+          python3 .github/android/check_elf_alignment.py \
+            --readelf "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/*/bin/llvm-readelf dist/*.so
       - name: Verify and package native libraries
         run: bash .github/android/package.sh "${{ matrix.abi }}" "${{ matrix.target }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

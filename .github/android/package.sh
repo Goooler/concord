@@ -5,7 +5,6 @@ abi=$1
 target=$2
 cc_var=CC_${target//-/_}
 cc=${!cc_var}
-readelf=$(dirname "$cc")/llvm-readelf
 cd dist
 
 jq -e --arg target "$target" '
@@ -14,17 +13,6 @@ jq -e --arg target "$target" '
 ' dist.json
 jq -r '.core, .tsnet | "\(.sha256)  \(.file)"' dist.json > checksums
 sha256sum -c checksums
-
-for lib in libconcord.so libconcord_tsnet.so; do
-    "$readelf" -lW "$lib" | awk '$1 == "LOAD" {print $NF}' > alignments
-    test -s alignments
-    while read -r alignment; do
-        if (( alignment < 16384 )); then
-            echo "$lib has LOAD alignment $alignment below 16 KiB" >&2
-            exit 1
-        fi
-    done < alignments
-done
 
 # Link a consumer for this ABI without executing any of the calls.
 cat > smoke.c <<'C'
