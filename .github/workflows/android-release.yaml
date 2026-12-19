@@ -198,7 +198,8 @@ jobs:
               '.revision == $sha and .version == $version'
           done
           sha256sum "${archives[@]}" concord.h api.json > SHA256SUMS
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$REVISION" \
+          # Tag the fork's packaging commit. The workflow token cannot tag arbitrary upstream commits.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Concord $version for Android" \
-            --notes "Unofficial Android build of [$UPSTREAM ${TAG#android-}](https://github.com/$UPSTREAM/releases/tag/${TAG#android-}) at $REVISION. [Packaging workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Use the matching C header and JSON-RPC schema from this release." \
+            --notes "Unofficial Android build of [$UPSTREAM ${TAG#android-}](https://github.com/$UPSTREAM/releases/tag/${TAG#android-}) at [${REVISION:0:12}](https://github.com/$UPSTREAM/commit/$REVISION). The Android tag identifies the [packaging workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Use the matching C header and JSON-RPC schema from this release." \
             "${archives[@]}" concord.h api.json SHA256SUMS
