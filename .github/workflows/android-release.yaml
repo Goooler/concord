@@ -1,6 +1,8 @@
 name: Android release
 
 on:
+  schedule:
+    - cron: '23 2 * * *'
   workflow_dispatch:
     inputs:
       publish:
@@ -8,28 +10,89 @@ on:
         type: boolean
         default: false
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 
 concurrency:
-  group: android-release-${{ github.sha }}
+  group: android-release
   cancel-in-progress: false
 
+env:
+  UPSTREAM: concord-net/concord
+
 jobs:
+  resolve:
+    name: Check latest upstream release
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      revision: ${{ steps.release.outputs.revision }}
+      build: ${{ steps.release.outputs.build }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$UPSTREAM/releases/latest" --jq '.tag_name')
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9]+)?$ ]] || {
+            echo "::error::Unexpected upstream release tag $tag"
+            exit 1
+          }
+          echo "tag=android-$tag" >> "$GITHUB_OUTPUT"
+
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -sc --arg tag "android-$tag" '[.[][] | select(.tag_name == $tag)][0]')
+          if [[ "$existing" != null ]]; then
+            jq -e '
+              [.assets[] | select(.state == "uploaded" and .size > 0) | .name] as $assets |
+              (.draft == false and .prerelease == false) and
+              (["concord-android-arm64-v8a.zip", "concord-android-x86_64.zip",
+                "api.json", "concord.h", "SHA256SUMS"] - $assets == [])
+            ' <<< "$existing" || {
+              echo "::error::Inspect incomplete or unpublished release android-$tag before retrying"
+              exit 1
+            }
+            echo "android-$tag is already published. Skipping build and publication." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          revision=$(gh api "repos/$UPSTREAM/commits/$tag" --jq '.sha')
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "Building $UPSTREAM@$tag ($revision)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
+          repository: ${{ env.UPSTREAM }}
+          ref: ${{ needs.resolve.outputs.revision }}
           persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
       - uses: ./.github/actions/ca-bundle
       - run: cargo fmt --check
       - run: cargo clippy --locked -p xtask --all-targets -- -D warnings
       - run: cargo test --locked -p xtask
       - run: cargo run --locked -p xtask -- schema --check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-schema
+          path: schema/api.json
+          if-no-files-found: error
 
   build:
     name: Build ${{ matrix.abi }}
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -41,25 +104,59 @@ jobs:
           - abi: x86_64
             target: x86_64-linux-android
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
+          repository: ${{ env.UPSTREAM }}
+          ref: ${{ needs.resolve.outputs.revision }}
           persist-credentials: false
-      - uses: ./.github/actions/go
+      - uses: actions/checkout@v7
+        with:
+          path: packaging
+          sparse-checkout: .github/android
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        id: go
+        with:
+          go-version-file: crates/tsnet/go/go.mod
+          cache: false
+      - uses: actions/cache@v6
+        name: Cache Go modules and cross-compiled packages
+        with:
+          path: |
+            ${{ steps.go.outputs.GOMODCACHE }}
+            ${{ steps.go.outputs.GOCACHE }}
+          key: go-${{ runner.os }}-${{ matrix.abi }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('crates/tsnet/go/go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ matrix.abi }}-${{ steps.go.outputs.go-version }}-
+      - name: Locate the NDK selected by upstream
+        id: ndk
+        run: |
+          version=$(awk '$1 == "NDK_VERSION:" {print $2}' .github/actions/android-ndk/action.yml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "path=$ANDROID_SDK_ROOT/ndk/$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.ndk.outputs.path }}
+          key: android-ndk-${{ runner.os }}-${{ runner.arch }}-${{ steps.ndk.outputs.version }}
       - uses: ./.github/actions/android-ndk
         with:
           target: ${{ matrix.target }}
           clang: ${{ matrix.target }}
           abi: ${{ matrix.abi }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.abi }}-${{ hashFiles('.github/actions/android-ndk/action.yml') }}
       - uses: ./.github/actions/ca-bundle
       - name: Build core and Tailscale library
         run: cargo run --locked -p xtask -- dist --target "${{ matrix.target }}" --out dist
       - name: Check 16 KB ELF alignment (LOAD and RELRO)
         run: |
-          python3 .github/android/check_elf_alignment.py \
+          python3 packaging/.github/android/check_elf_alignment.py \
             --readelf "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/*/bin/llvm-readelf dist/*.so
       - name: Verify and package native libraries
-        run: bash .github/android/package.sh "${{ matrix.abi }}" "${{ matrix.target }}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: bash packaging/.github/android/package.sh "${{ matrix.abi }}" "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v7
         with:
           name: android-${{ matrix.abi }}
           path: concord-android-${{ matrix.abi }}.zip
@@ -67,39 +164,41 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    needs: [checks, build]
+    needs: [resolve, checks, build]
+    if: >-
+      needs.resolve.outputs.build == 'true' &&
+      (github.event_name == 'schedule' || inputs.publish) &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          sparse-checkout: |
-            .github/android
-            schema
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+          sparse-checkout: .github/android
+      - uses: actions/download-artifact@v8
         with:
           pattern: android-*
           path: release
           merge-multiple: true
-      - name: Publish versioned Android binaries and contracts
+      - name: Publish Android binaries and contracts
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          REVISION: ${{ needs.resolve.outputs.revision }}
         working-directory: release
         run: |
-          cp ../.github/android/concord.h ../schema/api.json .
+          cp ../.github/android/concord.h .
           archives=(concord-android-arm64-v8a.zip concord-android-x86_64.zip)
-          version=$(unzip -p "${archives[0]}" dist.json | jq -er .version)
+          version=${TAG#android-v}
           for archive in "${archives[@]}"; do
             unzip -t "$archive"
-            unzip -p "$archive" dist.json | jq -e --arg sha "$GITHUB_SHA" --arg version "$version" \
+            unzip -p "$archive" dist.json | jq -e --arg sha "$REVISION" --arg version "${version%%+*}" \
               '.revision == $sha and .version == $version'
           done
-          tag="android-$version-${GITHUB_SHA:0:12}"
           sha256sum "${archives[@]}" concord.h api.json > SHA256SUMS
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Concord $version for Android (${GITHUB_SHA:0:12})" \
-            --notes "Unofficial Android builds from $GITHUB_SHA. Each ABI archive contains the core and Tailscale libraries, a manifest and license notices. Use the matching C header and JSON-RPC schema from this release." \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$REVISION" \
+            --title "Concord $version for Android" \
+            --notes "Unofficial Android build of [$UPSTREAM ${TAG#android-}](https://github.com/$UPSTREAM/releases/tag/${TAG#android-}) at $REVISION. [Packaging workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Use the matching C header and JSON-RPC schema from this release." \
             "${archives[@]}" concord.h api.json SHA256SUMS

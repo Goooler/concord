@@ -5,6 +5,8 @@ abi=$1
 target=$2
 cc_var=CC_${target//-/_}
 cc=${!cc_var}
+include=$(cd "$(dirname "$0")" && pwd)
+revision=$(git rev-parse HEAD)
 cd dist
 
 jq -e --arg target "$target" '
@@ -31,10 +33,10 @@ int main(void) {
     return cts_abi_version();
 }
 C
-"$cc" -Wall -Werror -I../.github/android smoke.c -L. -lconcord -lconcord_tsnet -o smoke
-"$cc" -x c++ -Wall -Werror -I../.github/android -fsyntax-only smoke.c
+"$cc" -Wall -Werror -I"$include" smoke.c -L. -lconcord -lconcord_tsnet -o smoke
+"$cc" -x c++ -Wall -Werror -I"$include" -fsyntax-only smoke.c
 
 # The input list belongs to the local build cache and includes runner paths.
-jq --arg revision "$GITHUB_SHA" 'del(.inputs) + {revision: $revision}' dist.json > manifest
+jq --arg revision "$revision" 'del(.inputs) + {revision: $revision}' dist.json > manifest
 mv manifest dist.json
 zip -j "../concord-android-$abi.zip" libconcord.so libconcord_tsnet.so dist.json ../LICENSE ../THIRD_PARTY_NOTICES.md
