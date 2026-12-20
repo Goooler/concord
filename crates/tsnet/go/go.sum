@@ -72,6 +72,8 @@ github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b h1:dgnXJ
 github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b/go.mod h1:8kslHG4VvYNihcco+i6uxIX7qbT8A56T0y5q7U44ZaQ=
 github.com/sagernet/sing v0.9.7-0.20261206004715-de294b3b5cc2 h1:MEfnsqWfm3pZZGORA7GyZzdyspl/peuazvrEX7j94nY=
 github.com/sagernet/sing v0.9.7-0.20261206004715-de294b3b5cc2/go.mod h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=
+github.com/sagernet/sing v0.9.7-0.20261219001901-c2d2d0790875 h1:CpccSAjkTRJZDS9JgfwriWSySQLxLkDHL3LdYhtWruA=
+github.com/sagernet/sing v0.9.7-0.20261219001901-c2d2d0790875/go.mod h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=
 github.com/sagernet/sing-tun v0.9.7-0.20261206005929-95b95fdbf4fc h1:z6yi2hJ54+kPHiAp53+FOJxrcCO5Z2d8M23Wc35B7n4=
 github.com/sagernet/sing-tun v0.9.7-0.20261206005929-95b95fdbf4fc/go.mod h1:4zbFh2PyjeJikVCvcjdOC+wL71Jg6Kw+z5OKrLRdfOk=
 github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736 h1:bP68vtdOj/5AEk9+ZmebAXjUQDk4I/DDvq5PHD3P8z8=
