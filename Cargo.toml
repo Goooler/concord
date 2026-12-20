@@ -185,7 +185,7 @@ idna = "1"
 percent-encoding = "2"
 proc-macro2 = { version = "1", default-features = false }
 # Built from the list revision `crates/group/data/public-suffix/VERSION` pins; they move together.
-psl = "=2.1.232"
+psl = "=2.1.281"
 quote = { version = "1", default-features = false }
 rand = "0.10"
 smallvec = "1"
