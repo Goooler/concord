@@ -431,7 +431,7 @@ dependencies = [
  "concord-ipc",
  "concord-test-support",
  "concord-tsnet",
- "h3",
+ "h3 0.0.9",
  "h3-quinn",
  "hex",
  "hmac",
@@ -1018,7 +1018,7 @@ dependencies = [
  "concord-test-support",
  "concord-tls",
  "futures-util",
- "h3",
+ "h3 0.0.9",
  "h3-quinn",
  "hickory-proto",
  "http",
@@ -1444,7 +1444,7 @@ dependencies = [
  "futures-util",
  "gotatun",
  "h2",
- "h3",
+ "h3 0.0.9",
  "h3-quinn",
  "hex",
  "hickory-proto",
@@ -1606,7 +1606,7 @@ dependencies = [
  "concord-tls",
  "futures-util",
  "h2",
- "h3",
+ "h3 0.0.9",
  "h3-quinn",
  "hmac",
  "http",
@@ -2622,12 +2622,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "h3"
+version = "0.0.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1f4e2c6a913fc1792a3f22d0e4b6f48378956aec17a6dc5a59b52c2e7138944e"
+dependencies = [
+ "bytes",
+ "fastrand",
+ "futures-util",
+ "http",
+ "pin-project-lite",
+ "tokio",
+]
+
+[[package]]
 name = "h3-quinn"
 version = "0.0.10"
 dependencies = [
  "bytes",
  "futures",
- "h3",
+ "h3 0.0.8",
  "quinn",
  "tokio",
  "tokio-util",
