@@ -180,7 +180,7 @@ compact_str = { version = "0.10", features = ["serde"] }
 hex = "0.4"
 lzokay-native = { version = "0.2.1", default-features = false, features = ["decompress"] }
 log = "0.4"
-num-bigint = { version = "0.4", default-features = false }
+num-bigint = { version = "0.5", default-features = false }
 idna = "1"
 percent-encoding = "2"
 proc-macro2 = { version = "1", default-features = false }

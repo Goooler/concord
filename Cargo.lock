@@ -1458,7 +1458,7 @@ dependencies = [
  "lzokay-native",
  "md-5",
  "ml-kem",
- "num-bigint 0.4.8",
+ "num-bigint 0.5.1",
  "percent-encoding",
  "quinn",
  "quinn-proto",
