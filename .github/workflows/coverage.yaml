@@ -37,7 +37,7 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
         with:
-          tool: cargo-llvm-cov@0.9.1
+          tool: cargo-llvm-cov@0.9.4
 
       - name: Collect coverage
         run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
