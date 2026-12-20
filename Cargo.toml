@@ -100,7 +100,7 @@ rustix = "1"
 libloading = "0.9"
 tikv-jemallocator = { version = "0.7.0", default-features = false }
 tikv-jemalloc-sys = { version = "0.7.1", default-features = false }
-windows-sys = "0.61"
+windows-sys = "0.101"
 
 # Serialization and config.
 serde = { version = "1", features = ["derive", "rc"] }
