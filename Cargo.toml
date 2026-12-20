@@ -148,7 +148,7 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 hickory-proto = { version = "0.26.3", default-features = false, features = ["std"] }
 gotatun = { version = "0.10.2", default-features = false, features = ["device", "aws-lc-rs"] }
 ipnetwork = "0.21"
-russh = { version = "0.65.1", default-features = false, features = ["aws-lc-rs"] }
+russh = { version = "0.66.0", default-features = false, features = ["aws-lc-rs"] }
 argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 
 # Crypto primitives the TLS stacks do not expose
