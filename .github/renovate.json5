@@ -3,4 +3,112 @@
   "extends": [
     "config:recommended",
   ],
+  "schedule": [
+    "before 6am on Monday",
+  ],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "ignorePaths": [
+    "**/vendor/**",
+  ],
+  "packageRules": [
+    // Group routine GitHub Actions and CI tool updates into a single PR.
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "GitHub Actions",
+    },
+
+    // Group semver-compatible Cargo updates (all patch updates, plus minor updates for >= 1.0).
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "Rust non-breaking dependencies",
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchCurrentVersion": "!/^0/",
+      "matchUpdateTypes": ["minor"],
+      "groupName": "Rust non-breaking dependencies",
+    },
+
+    // Hold breaking Cargo updates (major, or 0.x minor) in the Dependency Dashboard for manual approval.
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchCurrentVersion": "/^0\\./",
+      "matchUpdateTypes": ["minor"],
+      "dependencyDashboardApproval": true,
+    },
+
+    // Keep tightly coupled Rust crates together when upgraded.
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["tikv-jemallocator", "tikv-jemalloc-sys"],
+      "groupName": "tikv-jemallocator",
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["jaq-core", "jaq-std", "jaq-json"],
+      "groupName": "jaq",
+    },
+
+    // Group non-major Go module updates (excluding toolchain).
+    {
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["require"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Go non-major dependencies",
+    },
+
+    // Do not auto-bump GitHub runner OS images (e.g. ubuntu-24.04-arm -> 26.04-arm).
+    {
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["github-runner"],
+      "enabled": false,
+    },
+
+    // Vendored Rust crates (patched via [patch.crates-io] / vendor/PATCHES.md) and their coupled companions.
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": [
+        "boring",
+        "boring-sys",
+        "tokio-boring",
+        "cpufeatures",
+        "gotatun",
+        "h2",
+        "h3",
+        "h3-quinn",
+        "mio",
+        "quinn",
+        "quinn-proto",
+        "rustls",
+        "shadowsocks",
+        "tokio",
+        "tun-rs",
+        // Pinned to mihomo's revision; easytier-proto is vendored under plugins/easytier/vendor/.
+        "easytier-core",
+        "easytier-proto",
+        // Must move together with crates/group/data/public-suffix/VERSION.
+        "psl",
+      ],
+      "enabled": false,
+    },
+
+    // Vendored tailscale and coupled sagernet Go modules (wireguard-go also misparses date tags as newer).
+    {
+      "matchManagers": ["gomod"],
+      "matchPackageNames": [
+        "github.com/sagernet/tailscale",
+        "github.com/sagernet/sing",
+        "github.com/sagernet/wireguard-go",
+      ],
+      "enabled": false,
+    },
+  ],
 }
