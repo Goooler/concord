@@ -44,7 +44,7 @@ jobs:
       - name: Install cargo-deny
         uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
         with:
-          tool: cargo-deny@0.20.2
+          tool: cargo-deny@0.22.3
 
       - name: Check commit messages
         env:
@@ -245,7 +245,7 @@ jobs:
       - name: Install cargo-deny
         uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
         with:
-          tool: cargo-deny@0.20.2
+          tool: cargo-deny@0.22.3
 
       # EasyTier is loaded from its own library, which is what keeps it out of the core's size.
       - name: Check that the core does not link EasyTier
