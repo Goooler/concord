@@ -7,7 +7,7 @@ toolchain go1.27.3
 require (
 	github.com/sagernet/sing v0.9.7-0.20261206004715-de294b3b5cc2
 	github.com/sagernet/tailscale v1.106.3-sing-box-1.15-mod.1
-	github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736
+	github.com/sagernet/wireguard-go v0.0.20201121
 	golang.org/x/net v0.62.0
 )
 
